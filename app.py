@@ -22,6 +22,16 @@ def measure_detection_time(predictor, image):
     detection_time = round((end - start) * 1000, 2)  # ms
     return output, detection_time
 
+# ============ Resize untuk tampilan UI saja ============
+def resize_for_display(image_rgb, max_width=600):
+    h, w = image_rgb.shape[:2]
+    if w > max_width:
+        scale = max_width / w
+        new_w = int(w * scale)
+        new_h = int(h * scale)
+        return cv2.resize(image_rgb, (new_w, new_h))
+    return image_rgb
+
 # ============ Load Models (Optimized) ============
 @st.cache_resource
 def load_models():
@@ -70,7 +80,12 @@ if uploaded_file is not None:
     image = cv2.imdecode(file_bytes, 1)
     image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
-    st.image(image_rgb, caption=f"🖼️ Gambar: {filename}", use_container_width=True)
+    # Tampilkan preview gambar upload dengan ukuran terbatas
+    st.markdown(f"**🖼️ Gambar: {filename}**")
+    preview = resize_for_display(image_rgb, max_width=500)
+    col_prev, col_empty = st.columns([1, 1])
+    with col_prev:
+        st.image(preview, caption="Preview gambar upload", use_container_width=True)
 
     if st.button("🔍 Deteksi Sekarang"):
         with st.spinner("Sedang memproses..."):
@@ -85,14 +100,17 @@ if uploaded_file is not None:
             if n_custom == 0 and n_default == 0:
                 st.warning("⚠️ Tidak ada objek terdeteksi.")
             else:
+                st.markdown("---")
+                st.markdown("### 🔬 Hasil Deteksi")
                 col1, col2 = st.columns(2)
 
                 with col1:
                     if n_custom > 0:
                         vis_custom = Visualizer(image_rgb[:, :, ::-1], MetadataCatalog.get("my_dataset_val"), scale=1.0)
                         img_custom = vis_custom.draw_instance_predictions(output_custom["instances"].to("cpu")).get_image()[:, :, ::-1]
-                        st.markdown(f"### [Custom - MobileNetV3]  \n🕒 Waktu: {time_custom} ms")
-                        st.image(img_custom, caption="Hasil Model Custom", use_container_width=True)
+                        img_custom_display = resize_for_display(img_custom, max_width=600)
+                        st.markdown(f"**[Custom - MobileNetV3]**  \n🕒 Waktu: `{time_custom} ms` | 📦 Objek: `{n_custom}`")
+                        st.image(img_custom_display, use_container_width=True)
                     else:
                         st.error("❌ Model Custom tidak mendeteksi objek.")
 
@@ -100,7 +118,8 @@ if uploaded_file is not None:
                     if n_default > 0:
                         vis_default = Visualizer(image_rgb[:, :, ::-1], MetadataCatalog.get("my_dataset_val"), scale=1.0)
                         img_default = vis_default.draw_instance_predictions(output_default["instances"].to("cpu")).get_image()[:, :, ::-1]
-                        st.markdown(f"### [Default - ResNet50]  \n🕒 Waktu: {time_default} ms")
-                        st.image(img_default, caption="Hasil Model Default", use_container_width=True)
+                        img_default_display = resize_for_display(img_default, max_width=600)
+                        st.markdown(f"**[Default - ResNet50]**  \n🕒 Waktu: `{time_default} ms` | 📦 Objek: `{n_default}`")
+                        st.image(img_default_display, use_container_width=True)
                     else:
                         st.error("❌ Model Default tidak mendeteksi objek.")
